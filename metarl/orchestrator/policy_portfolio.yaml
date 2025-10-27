@@ -1,0 +1,7 @@
+# Portfolio of available strategies
+BC: { desc: "Behavior cloning updates from demo buffer" }
+RL+Curiosity: { desc: "RL rollout with intrinsic bonus" }
+SSL-only: { desc: "Self-supervised encoder updates" }
+Ask-Teacher: { desc: "Request k demonstrations from teacher" }
+Curriculum Advance: { desc: "Increase task difficulty" }
+Curriculum Regress: { desc: "Reduce task difficulty" }

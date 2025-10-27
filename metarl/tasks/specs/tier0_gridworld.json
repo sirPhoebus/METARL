@@ -1,0 +1,7 @@
+{
+  "name": "tier0_gridworld",
+  "env": "GridWorld",
+  "params": {"size": 4, "max_steps": 50},
+  "success_threshold": 0.9,
+  "max_episode_len": 50
+}

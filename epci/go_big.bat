@@ -1,0 +1,1 @@
+call python demo_gridworld_pygame.py --size(1600,100) --hazards 25 --keys 4 --vision 3 --walls 0.25 --cell 8 --lock-order 0,1,2,3 --turrets 4 --turret-period 15 --turret-duration 1 --block 300

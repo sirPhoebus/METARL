@@ -1,0 +1,1 @@
+call python demo_gridworld_pygame.py --agents 1 --minimal-render --fps 60 --hud-throttle 1 --size(100,50)

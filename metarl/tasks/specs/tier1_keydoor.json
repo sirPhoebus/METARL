@@ -1,0 +1,8 @@
+{
+  "name": "tier1_keydoor",
+  "env": "KeyDoor",
+  "params": {"size": 5, "max_steps": 80},
+  "success_threshold": 0.7,
+  "max_episode_len": 80
+}
+

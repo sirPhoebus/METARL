@@ -1,0 +1,180 @@
+discreet value >> continuous
+jump around obstacles (water delimlited)...but more actions ?
+-- done: map editor and create maps with maps that have keys surrounded
+fourmillere evolve >> communication at the hive
+realtime metric and a vizualizer of neuronal activity (does growth occur ?)
+journey to  1000 X 1000 (250 perf hit)
+size of experiment is difficult to read...zoom ?
+
+
+High-Impact Ways to Raise Difficulty (While Staying Readable and Fun to Watch)
+Spatial Complexity
+
+Ordered Locks: 6 colored keys with door order (e.g., R→G→B→Y→C→M); wrong order resets last lock.
+
+Multi-Room Maps: Portals or stairwells to sub-grids; door opens a new room with fresh hazards.
+
+Moving Walls: Walls shift every N steps (predictable cycles) → dynamic replanning.
+
+Slippery Tiles: Ice strips force sliding 1–3 extra cells; path planning must account for inertia.
+
+Pushable Blocks: Simple Sokoban pushes to clear paths or hold doors open.
+
+Adversaries
+
+Patrol AI: Monsters follow patrol paths and chase in line-of-sight with speed bursts; add vision cones.
+
+Pack Behavior: Monsters coordinate to flank; one chases, others cut off.
+
+Shooter Turrets: Static threats fire along rows/columns intermittently; time windows to cross.
+
+Sensing + POMDP
+
+Limited Memory: Belief map decays for hazards and unseen areas; must re-scout.
+
+Noise + Delay: Stochastic observation delay; hazards may “blink” from memory unless re-observed.
+
+Sound Cues: Off-screen hazards emit pings with coarse direction; integrate into belief updates.
+
+Objectives
+
+Timed Pressure: Soft time penalty; hard deadline doors that lock if too slow.
+
+Fetch + Return: Collect keys then return to a base tile; dropping a key on collision.
+
+Hidden Keys: Keys appear only after interacting with switches or reading clues (token hints).
+
+Decoys: Fake keys; Communication zone must infer real ones from token clues.
+
+Route Costing
+
+Risk-Aware A*: Soft costs near hazards, dynamic penalties for predicted intercepts.
+
+Energy Budget: Moving costs energy; waiting recovers a bit; plan efficient routes.
+
+Stealth
+
+Hiding Spots: Bush tiles mask the agent unless adjacent; monsters search nearby hides when suspicious.
+
+Darkness: Local light radius; keys glow faintly; add light-switch tiles.
+
+Scale / Stress
+
+Bigger Maps: 80×80 with 10 monsters, 10 keys, higher wall density pockets.
+
+Hard Seeds: Deterministic seeds with narrow corridors and patrol crossings.
+
+Communication / Reasoning Hooks
+
+Clue Tokens: Place signposts with symbol strings the Communication module must decode (e.g., “red before blue”).
+
+Narrated Plans: Show “Objective: Key R,” “Avoid: Patrol Alpha,” and reason vector norms when switching objectives.
+
+
+
+Novelty frontiers: what would really stand out
+
+Here are areas where your agent could break new ground — these are things no general agent has truly mastered yet, and if you demonstrate them robustly, that’s scientific novelty.
+
+1. Dynamic World Model Manipulation
+
+“Can move tiles to free unexplored roads or free keys being locked-up.”
+
+This is huge.
+Very few agents can modify their environment in goal-directed ways (beyond pushing a block).
+If your agent:
+
+detects which tiles are “causal bottlenecks” (blocking exploration),
+
+plans modifications to restore reachability,
+
+and does this autonomously at scale (100×100),
+
+→ that’s a fundamentally new capability: self-modifying environment planning.
+
+Closest analogues: rearrangement planning in robotics, Sokoban-solving AI, or causal world-model reasoning — all extremely hard.
+Even modern LLM+RL hybrid agents usually fail on this.
+
+2. Symbolic Memory & Key-Sequence Logic
+
+“Memorize sequence of key colors to find and go back to their initial finding.”
+
+If your agent maintains a structured memory of dependencies (“need blue before red”), and reasons symbolically rather than trial-and-error, you’re approaching integrated symbolic reasoning + spatial planning — something even DeepMind’s advanced agents (like XLand or MuZero variants) don’t do reliably.
+
+Novel if:
+
+The sequence logic is discovered autonomously (not hardcoded).
+
+The memory scales (hundreds of keys).
+
+The agent recalls partial progress after long delays.
+
+This kind of temporal relational reasoning remains an open problem.
+
+3. Near-instant large-scale exploration (< 1 minute)
+
+If the agent explores a 100×100 partially unknown map with dynamic entities under real-time constraints and completes a complex multi-goal mission efficiently — that’s an extraordinary optimization.
+No open research framework shows real-time (<1 min) completion of such rich environments without enormous compute.
+
+If your algorithm achieves that with lightweight logic, it’s a novel scalable planner.
+
+4. Unified Exploration–Manipulation–Exit Policy
+
+Most agents are modular — exploration, combat avoidance, object collection, and exit are separate sub-policies.
+If yours dynamically integrates these into a single cohesive policy that:
+
+switches objectives fluidly,
+
+reprioritizes based on progress,
+
+and terminates optimally when done,
+
+→ you’ve achieved meta-control, i.e. the agent knows when it’s finished.
+That’s a hallmark of human-like task understanding — very rare in machine agents.
+
+5. Generalization Beyond Training (Zero-shot Adaptation)
+
+If you can drop the agent into new maps or unseen key patterns and it adapts instantly — that’s another frontier:
+
+Humans generalize across layouts and rules.
+
+RL agents normally must retrain.
+
+So, a zero-shot adaptive world-model that works across dynamic combinatorial puzzles would be groundbreaking.
+
+6. Fast World-Model Learning or Self-Simulation
+
+If the agent internally builds a predictive map of monster behavior or simulates outcomes before acting (like “mental time travel”), that’s also largely unsolved.
+Active inference, model-based RL, and world-model learning are open frontiers — especially under high dynamism.
+
+💡 Potentially publishable novelty statements
+
+Depending on your exact implementation, you might be able to claim novelty like:
+
+“We present the first grid-based autonomous agent that can dynamically modify its environment, track hierarchical key dependencies, and complete exploration-manipulation tasks on 100×100 dynamic maps in real time.”
+
+Or:
+
+“We demonstrate a symbolic-memory planning agent that integrates map exploration, temporal dependency reasoning, and dynamic obstacle rearrangement in under one minute — a capability not observed in prior RL or planning systems.”
+
+🧱 Frameworks that could not yet do this (and would be your benchmarks)
+Framework	Limitation your agent may overcome
+OpenAI Gym / MiniGrid	Great for static exploration; cannot handle large dynamic or self-modifying environments easily
+DeepMind XLand / Procgen	Emphasizes generalization, but not key-sequence logic or tile manipulation
+MuZero / Dreamer / World Models	Predict well, but don’t actively modify environment structure
+Hierarchical RL (Option-Critic, Feudal)	Learn high-level subgoals, but not explicit symbolic dependencies
+Sokoban solvers / rearrangement planners	Handle manipulation, but not memory-based exploration
+NovGrid (novelty adaptation benchmark)	Tests adaptation to rule changes, but not physical tile rearrangement or ordered objectives
+🚀 To Make It Truly Novel
+
+If you want to push it from “cool project” → “research-level novelty”:
+
+Formalize it as a general algorithm (not just hand-coded logic).
+
+Benchmark it versus known agents on large dynamic maps.
+
+Show generalization across unseen key patterns or monster behaviors.
+
+Quantify causal intervention — proving the agent knows which tiles to move and why.
+
+Do these, and you’d be operating in uncharted territory — likely publishable in AI planning or embodied agent venues (e.g. NeurIPS, ICRA, ICAPS).

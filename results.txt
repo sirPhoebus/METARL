@@ -1,0 +1,67 @@
+============================================================
+GENERALIZATION TEST: Larger Maps Without Retraining
+============================================================
+
+This tests if the agent can generalize to larger maps
+using only the knowledge from smaller training maps.
+
+Expected: Agent should generalize well because features
+are relative (gx-px, gy-py) rather than absolute positions.
+
+============================================================
+GRIDWORLD GENERALIZATION TEST
+============================================================
+Loaded trained policy
+
+Trained on: 4x4 GridWorld
+Testing on: [4, 5, 6, 7, 8]
+
+OK 4x4: success_rate=1.00
+OK 5x5: success_rate=1.00
+OK 6x6: success_rate=1.00
+FAIL 7x7: success_rate=0.00
+FAIL 8x8: success_rate=0.00
+
+============================================================
+KEYDOOR GENERALIZATION TEST
+============================================================
+Loaded trained policy
+
+Trained config: {'size': 5, 'max_steps': 80, 'key_pos': [1, 1], 'door_pos': [3, 3], 'start': [0, 0], 'walls': []}
+
+--- Test 1: Exact trained configuration ---
+OK 5x5 (trained): success_rate=1.00
+
+--- Test 2: Same size, different positions ---
+OK 5x5: success_rate=1.00, key=(1, 1), door=(3, 3)
+OK 5x5: success_rate=1.00, key=(0, 2), door=(4, 2)
+FAIL 5x5: success_rate=0.00, key=(2, 0), door=(2, 4)
+ 'walls': []}
+
+--- Test 1: Exact trained configuration ---
+OK 5x5 (trained): success_rate=1.00
+
+--- Test 2: Same size, different positions ---
+OK 5x5: success_rate=1.00, key=(1, 1), door=(3, 3)
+OK 5x5: success_rate=1.00, key=(0, 2), door=(4, 2)
+FAIL 5x5: success_rate=0.00, key=(2, 0), door=(2, 4)
+OK 5x5 (trained): success_rate=1.00
+
+--- Test 2: Same size, different positions ---
+OK 5x5: success_rate=1.00, key=(1, 1), door=(3, 3)
+OK 5x5: success_rate=1.00, key=(0, 2), door=(4, 2)
+FAIL 5x5: success_rate=0.00, key=(2, 0), door=(2, 4)
+--- Test 2: Same size, different positions ---
+OK 5x5: success_rate=1.00, key=(1, 1), door=(3, 3)
+OK 5x5: success_rate=1.00, key=(0, 2), door=(4, 2)
+FAIL 5x5: success_rate=0.00, key=(2, 0), door=(2, 4)
+OK 5x5: success_rate=1.00, key=(1, 1), door=(3, 3)
+OK 5x5: success_rate=1.00, key=(0, 2), door=(4, 2)
+FAIL 5x5: success_rate=0.00, key=(2, 0), door=(2, 4)
+FAIL 5x5: success_rate=0.00, key=(2, 0), door=(2, 4)
+
+
+--- Test 3: Larger maps (proportional scaling) ---
+OK 6x6: success_rate=1.00, key=(1, 1), door=(3, 3)
+FAIL 7x7: success_rate=0.00, key=(1, 1), door=(4, 4)
+FAIL 8x8: success_rate=0.00, key=(1, 1), door=(4, 4)

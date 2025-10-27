@@ -1,0 +1,1 @@
+python demo_gridworld_pygame.py --size 1600 100 --fps 60 --vision 4 --minimal-render --hud-throttle 3 --fog-throttle 3 --astar-pad 24 --replan-interval 3 
