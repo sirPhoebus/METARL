@@ -266,3 +266,86 @@ class SimpleMapper:
         best = scores[0][1] if scores else 0
         self.last_action = best
         return best
+
+    def exploration_action(self, probs: List[float], valid: Optional[List[int]], obs: Dict, *, beta: float = 0.7, anti_backtrack: float = 0.5) -> int:
+        """Choose an action to maximize exploration only.
+
+        Behavior:
+        * If standing on a key and pickup valid, pick it up.
+        * Prefer stepping into unknown neighbors.
+        * Otherwise, route to the nearest frontier cell.
+        * Fall back to novelty-weighted action selection.
+        """
+        size = int(obs.get("size", self.size))
+        if size != self.size:
+            self.__init__(size)
+        pos = tuple(obs.get("pos", (0, 0)))  # type: ignore[assignment]
+        key_here = (obs.get("key_pos") == pos)
+        cand = list(range(len(probs)))
+        if valid is not None:
+            cand = [a for a in cand if a in valid]
+        # pickup if on key
+        if valid and 4 in valid and key_here:
+            self.last_action = 4
+            return 4
+        # avoid immediate reversal
+        if self.last_action is not None:
+            rev = self.last_action ^ 2
+            non_rev = [a for a in cand if a != rev]
+            if non_rev:
+                cand = non_rev
+        # prefer unknown neighbors
+        unknown_cand: List[int] = []
+        for a in cand:
+            if a == 4:
+                continue
+            np = self._next_pos(pos, a)
+            if (np not in self.known) and (np not in self.walls):
+                unknown_cand.append(a)
+        if unknown_cand:
+            best = max(unknown_cand, key=lambda a: probs[a])
+            self.last_action = best
+            return best
+        # route to nearest frontier
+        fr = set(self.frontier_cells())
+        if fr:
+            def h(p: Pos) -> int:
+                return abs(p[0] - pos[0]) + abs(p[1] - pos[1])
+            order = sorted(fr, key=h)
+            path = None
+            for target in order:
+                path = self._astar_path(pos, target)
+                if path and len(path) >= 2:
+                    break
+            if not path:
+                path = self._bfs_path(pos, fr)
+            if path and len(path) >= 2:
+                step = path[1]
+                dx = step[0] - pos[0]
+                dy = step[1] - pos[1]
+                move_to_action = {(0, 1): 0, (1, 0): 1, (0, -1): 2, (-1, 0): 3}
+                act = move_to_action.get((dx, dy))
+                if act is not None and (valid is None or act in valid):
+                    self.last_action = act
+                    return act
+        # novelty-weighted fallback
+        scores: List[Tuple[float, int]] = []
+        for a in cand:
+            if a == 4:
+                base = probs[a]
+                novelty = 0.0
+                score = (1 - beta) * base + beta * novelty
+            else:
+                np = self._next_pos(pos, a)
+                vx, vy = np
+                v = self.visits[vx][vy] if (0 <= vx < self.size and 0 <= vy < self.size) else 1_000_000
+                novelty = 1.0 / float(1 + v)
+                base = probs[a]
+                score = (1 - beta) * base + beta * novelty
+                if self.last_action is not None and ((a ^ 2) == self.last_action):
+                    score *= (1.0 - anti_backtrack)
+            scores.append((score, a))
+        scores.sort(reverse=True)
+        best = scores[0][1] if scores else 0
+        self.last_action = best
+        return best

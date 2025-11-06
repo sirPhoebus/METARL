@@ -44,6 +44,15 @@ class GRUPolicy(nn.Module):
         x = torch.tensor([features_from_obs(obs)], dtype=torch.float32)  # (1, F)
         self._ensure(x.shape[1])
         assert self.encoder is not None and self.gru is not None and self.head is not None
+        # Align feature dimension with encoder expectation
+        if x.shape[1] != self.encoder.in_features:
+            fin = self.encoder.in_features
+            fcur = x.shape[1]
+            if fcur < fin:
+                pad = torch.zeros((x.shape[0], fin - fcur), dtype=x.dtype)
+                x = torch.cat([x, pad], dim=1)
+            else:
+                x = x[:, :fin]
         with torch.no_grad():
             z = torch.relu(self.encoder(x))  # (1, H)
             z = z.unsqueeze(1)  # (1, 1, H)
@@ -60,6 +69,15 @@ class GRUPolicy(nn.Module):
         x = torch.tensor([features_from_obs(obs)], dtype=torch.float32)
         self._ensure(x.shape[1])
         assert self.encoder is not None and self.gru is not None and self.head is not None
+        # Align feature dimension with encoder expectation
+        if x.shape[1] != self.encoder.in_features:
+            fin = self.encoder.in_features
+            fcur = x.shape[1]
+            if fcur < fin:
+                pad = torch.zeros((x.shape[0], fin - fcur), dtype=x.dtype)
+                x = torch.cat([x, pad], dim=1)
+            else:
+                x = x[:, :fin]
         with torch.no_grad():
             z = torch.relu(self.encoder(x)).unsqueeze(1)
             if self._h is None:
@@ -114,6 +132,16 @@ class GRUPolicy(nn.Module):
             pad_y.append(ty)
         X = torch.stack(pad_x, dim=0)  # (B, T, F)
         Y = torch.stack(pad_y, dim=0)  # (B, T)
+        # Align features to encoder expectation across the time dimension
+        assert self.encoder is not None and self.gru is not None and self.head is not None
+        if X.shape[-1] != self.encoder.in_features:
+            fin = self.encoder.in_features
+            fcur = X.shape[-1]
+            if fcur < fin:
+                pad = torch.zeros((X.shape[0], X.shape[1], fin - fcur), dtype=X.dtype)
+                X = torch.cat([X, pad], dim=2)
+            else:
+                X = X[:, :, :fin]
         # Forward
         Z = torch.relu(self.encoder(X))  # (B, T, H)
         y, _ = self.gru(Z)               # (B, T, H)

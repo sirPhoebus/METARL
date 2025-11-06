@@ -75,7 +75,8 @@ def run_runtime_mapper(env, render: bool, fps: float, cell: int) -> dict:
             renderer.minimal_render = True if env.size >= 60 else False
             renderer.hud_throttle = 3 if env.size >= 60 else 2
             renderer.fog_throttle = 2 if env.size >= 60 else 1
-        except Exception:
+        except Exception as e:
+            print(f"Warning: render requested but failed to init pygame renderer: {e}")
             renderer = None
             render = False
     t = 0
@@ -130,9 +131,10 @@ def run_runtime_mapper(env, render: bool, fps: float, cell: int) -> dict:
     return {'steps': steps, 'reward': total, 'success': bool(success)}
 
 
-def run_gru(env, policy_path: str, render: bool, fps: float, cell: int, step_cap: int | None = None) -> dict:
+def run_gru(env, policy_path: str, render: bool, fps: float, cell: int, step_cap: int | None = None, use_loop: bool = True, map_first: bool = True, map_target: float = 0.9) -> dict:
     s = env.reset()
     pi = GRUPolicy(action_n=5, hidden=64)
+    mapper = SimpleMapper(size=getattr(env, 'size', s.get('obs', {}).get('size', 10)))
     if policy_path and os.path.exists(policy_path):
         try:
             with open(policy_path, 'r', encoding='utf-8') as f:
@@ -152,7 +154,8 @@ def run_gru(env, policy_path: str, render: bool, fps: float, cell: int, step_cap
             renderer.minimal_render = True if env.size >= 60 else False
             renderer.hud_throttle = 3 if env.size >= 60 else 2
             renderer.fog_throttle = 2 if env.size >= 60 else 1
-        except Exception:
+        except Exception as e:
+            print(f"Warning: render requested but failed to init pygame renderer: {e}")
             renderer = None
             render = False
     t = 0
@@ -160,12 +163,107 @@ def run_gru(env, policy_path: str, render: bool, fps: float, cell: int, step_cap
     steps = 0
     total = 0.0
     max_allow = min(getattr(env, 'max_steps', 10000), int(step_cap) if step_cap else 10_000_000)
+    # Wider loop detector/backtracker
+    from collections import deque, Counter
+    recent_positions = deque(maxlen=40)  # longer horizon
+    recent_edges = deque(maxlen=80)      # track traversed edges (pos->next)
+    visit_count: dict[tuple[int, int], int] = {}
+    move_dirs = {0: (0, 1), 1: (1, 0), 2: (0, -1), 3: (-1, 0)}  # right, down, left, up
     try:
         while not done and steps < max_allow:
             obs = s.get('obs', {})
+            pos = tuple(obs.get('pos', (0, 0)))
+            # Update mapper and compute coverage
+            mapper.update(obs)
+            coverage = 0.0
+            try:
+                coverage = len(mapper.known) / float(getattr(env, 'size', obs.get('size', 1)) ** 2)
+            except Exception:
+                coverage = 0.0
+            recent_positions.append(pos)
+            visit_count[pos] = visit_count.get(pos, 0) + 1
             valid = s.get('info', {}).get('valid_actions') if isinstance(s.get('info'), dict) else None
-            a = pi.act(obs, valid_actions=valid, deterministic=False)
+            # Policy distribution for tie-breaking
+            p = pi.dist(obs)
+            # Key-first heuristic: if not holding key, prefer grabbing/approaching it
+            has_key = bool(obs.get('has_key', False))
+            key_pos = obs.get('key_pos', None)
+            a = None
+            if not has_key:
+                # If standing on key, pick it up
+                if key_pos is not None and tuple(key_pos) == pos and (valid is None or 4 in valid):
+                    a = 4
+                # Otherwise, try to move closer toward known key position
+                elif key_pos is not None and isinstance(key_pos, (list, tuple)):
+                    kx, ky = int(key_pos[0]), int(key_pos[1])
+                    px, py = int(pos[0]), int(pos[1])
+                    cand = []
+                    if kx > px:
+                        cand.append(1)
+                    elif kx < px:
+                        cand.append(3)
+                    if ky > py:
+                        cand.append(0)
+                    elif ky < py:
+                        cand.append(2)
+                    # keep only valid moves
+                    if valid is not None:
+                        cand = [c for c in cand if c in valid]
+                    # choose by highest policy prob among candidates
+                    if cand:
+                        cand.sort(key=lambda aa: p[aa] if 0 <= aa < len(p) else -1.0, reverse=True)
+                        a = cand[0]
+            # Exploration-first override: map before heading to goal (and before key unless on it)
+            if map_first and coverage < float(map_target):
+                # Use mapper to choose exploration-biased action
+                a = mapper.exploration_action(p, valid, obs)
+            # Fall back to policy when no heuristic/map-first action chosen
+            if a is None:
+                a = pi.act(obs, valid_actions=valid, deterministic=False)
+            # Optional loop detection and backtracking heuristic
+            if use_loop:
+                # Detect repeated patterns of length 2..6 at the tail
+                loop_pattern = False
+                if len(recent_positions) >= 8:
+                    for k in range(2, 7):
+                        if len(recent_positions) >= 2 * k:
+                            if list(recent_positions)[-k:] == list(recent_positions)[-2*k:-k]:
+                                loop_pattern = True
+                                break
+                # Low-novelty in a long window
+                novelty_low = (
+                    len(recent_positions) == recent_positions.maxlen and
+                    (len(set(recent_positions)) / float(len(recent_positions))) <= 0.35
+                )
+                # Excessive edge reuse in the window
+                edge_counts = Counter(recent_edges)
+                heavy_edge = any(cnt >= 3 for cnt in edge_counts.values())
+                if loop_pattern or novelty_low or heavy_edge:
+                    cand = list(valid) if isinstance(valid, (list, tuple)) else [0, 1, 2, 3, 4]
+                    move_cand = [c for c in cand if c in move_dirs]
+                    if move_cand:
+                        # Score: (edge_penalty, visits, -policy_prob)
+                        scored: list[tuple[int, int, float, int, tuple[int,int]]] = []
+                        for aa in move_cand:
+                            dx, dy = move_dirs[aa]
+                            nx, ny = pos[0] + dx, pos[1] + dy
+                            v = visit_count.get((nx, ny), 0)
+                            prob = float(p[aa]) if 0 <= aa < len(p) else 0.0
+                            edge = (pos, (nx, ny))
+                            edge_pen = 1 if edge in edge_counts else 0
+                            scored.append((edge_pen, v, -prob, aa, (nx, ny)))
+                        scored.sort()
+                        a = scored[0][3]
+                # Update recent_edges with the chosen action if it moves
+            # Record chosen edge after action is selected
             s = env.step(int(a))
+            try:
+                if a in move_dirs:
+                    dx, dy = move_dirs[a]
+                    nxt_pos = (pos[0] + dx, pos[1] + dy)
+                    recent_edges.append((pos, nxt_pos))
+            except Exception:
+                pass
             total += float(s.get('reward', 0.0))
             done = bool(s.get('done'))
             steps += 1
@@ -218,6 +316,10 @@ def main():
     ap.add_argument('--cell', type=int, default=10)
     ap.add_argument('--gru', type=str, default='metarl/model_registry/gru_policy.json')
     ap.add_argument('--max-steps', type=int, default=0, help='Cap per-episode steps (applies to all runs when >0)')
+    ap.add_argument('--only-gru', action='store_true', help='Run only the GRU policy (respects --render)')
+    ap.add_argument('--no-gru-loop', action='store_true', help='Disable GRU loop detector/backtracking')
+    ap.add_argument('--gru-map-first', action='store_true', help='Bias GRU to map the maze before heading for goal/key')
+    ap.add_argument('--gru-map-target', type=float, default=0.9, help='Coverage target [0..1] before GRU switches from mapping to task pursuit')
     args = ap.parse_args()
 
     if args.seed is None or int(args.seed) < 0:
@@ -227,6 +329,12 @@ def main():
         run_seed = int(args.seed)
 
     cap = int(args.max_steps) if int(args.max_steps) > 0 else None
+    if args.only_gru:
+        env_g = build_env(args.size, args.walls, max(1, int(args.keys)), run_seed, args.vision, max_steps=cap)
+        gr = run_gru(env_g, args.gru, render=args.render, fps=args.fps, cell=args.cell, step_cap=cap, use_loop=(not args.no_gru_loop), map_first=bool(args.gru_map_first), map_target=float(args.gru_map_target))
+        print(f"GRU Policy:      success={gr['success']} steps={gr['steps']} reward={gr['reward']:.2f}")
+        return
+
     env_t = build_env(args.size, args.walls, max(1, int(args.keys)), run_seed, args.vision, max_steps=cap)
     tr = run_teacher(env_t)
     print(f"Teacher:         success={tr['success']} steps={tr['steps']} reward={tr['reward']:.2f}")
@@ -236,7 +344,7 @@ def main():
     print(f"Runtime-Mapper:  success={rr['success']} steps={rr['steps']} reward={rr['reward']:.2f}")
 
     env_g = build_env(args.size, args.walls, max(1, int(args.keys)), run_seed, args.vision, max_steps=cap)
-    gr = run_gru(env_g, args.gru, render=False, fps=args.fps, cell=args.cell, step_cap=cap)
+    gr = run_gru(env_g, args.gru, render=args.render, fps=args.fps, cell=args.cell, step_cap=cap, use_loop=(not args.no_gru_loop), map_first=bool(args.gru_map_first), map_target=float(args.gru_map_target))
     print(f"GRU Policy:      success={gr['success']} steps={gr['steps']} reward={gr['reward']:.2f}")
 
     if tr['success'] and rr['success']:

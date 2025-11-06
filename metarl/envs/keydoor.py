@@ -37,7 +37,10 @@ class KeyDoor:
         return max(0, min(self.size - 1, x)), max(0, min(self.size - 1, y))
 
     def _blocked(self, nx: int, ny: int) -> bool:
-        # Door blocks movement into its cell unless agent has key
+        # Lock the goal until the key is picked up
+        if (nx, ny) == self.goal and not self.has_key:
+            return True
+        # Optional separate door cell can also block
         if (nx, ny) == self.door_pos and not self.has_key:
             return True
         # Walls always block movement
@@ -78,7 +81,8 @@ class KeyDoor:
                 cell = {
                     "agent": (x, y) == self.pos,
                     "key": (x, y) == self.key_pos,
-                    "door": (x, y) == self.door_pos,
+                    # Mark goal cell as a door while locked
+                    "door": (x, y) == self.goal and not self.has_key,
                     "goal": (x, y) == self.goal,
                     "wall": (x, y) in self.walls,
                 }
@@ -91,7 +95,8 @@ class KeyDoor:
             "local": window,
             # embed key/door positions for tooling and labeling
             "key_pos": self.key_pos,
-            "door_pos": self.door_pos,
+            # Expose the goal as the active door position until unlocked (matches MultiKeyDoor)
+            "door_pos": self.goal,
             "goal": self.goal,
             "walls": list(self.walls),
         }
@@ -103,7 +108,8 @@ class KeyDoor:
             agent=sym["pos"],
             goal=self.goal,
             key=self.key_pos,
-            door=self.door_pos if not self.has_key else None,
+            # Visualize the goal as locked until the key is collected
+            door=self.goal if not self.has_key else None,
             walls=self.walls,
         )
 
